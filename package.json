@@ -1,0 +1,18 @@
+{
+  "name": "mesa",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Juegos de mesa entre dos celulares conectados por QR",
+  "scripts": {
+    "start": "node server/server.js",
+    "test": "node --test tests/",
+    "e2e": "node e2e/play.mjs"
+  },
+  "dependencies": {
+    "ws": "^8.23.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.0"
+  }
+}

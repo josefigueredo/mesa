@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0f141d">
+  <title>Mesa</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Cualquier error no capturado se muestra en pantalla: en el celular no hay consola.
+    (function () {
+      var seen = {};
+      function report(msg) {
+        var el = document.getElementById('fatal');
+        // Aviso inofensivo del navegador, no es un error de la página.
+        if (!el || /ResizeObserver loop/.test(msg) || seen[msg]) return;
+        seen[msg] = true;
+        el.hidden = false;
+        el.textContent += (el.textContent ? '\n' : '') + msg;
+      }
+      addEventListener('error', function (e) {
+        report(e.message ? e.message + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')
+                         : 'No se pudo cargar ' + ((e.target && (e.target.src || e.target.href)) || 'un recurso'));
+      }, true);
+      addEventListener('unhandledrejection', function (e) { report(String(e.reason && e.reason.message || e.reason)); });
+    })();
+  </script>
+  <script src="vendor/peerjs.min.js" defer></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <!-- Barra superior + tablero: siempre debajo de los paneles -->
+  <header id="hud" hidden>
+    <span class="chip" id="hud-code"></span>
+    <span id="hud-status"></span>
+    <span id="hud-players"></span>
+    <span class="chip dim" id="hud-latency"></span>
+    <button class="icon" id="btn-show-qr" title="Mostrar QR" hidden>QR</button>
+    <button class="icon" id="btn-games" title="Cambiar de juego" hidden>Juegos</button>
+    <button class="icon" id="btn-help" title="Reglas" hidden>?</button>
+    <button class="icon" id="btn-restart" title="Reiniciar partida">↺</button>
+  </header>
+  <main id="stage">
+    <canvas id="board"></canvas>
+  </main>
+
+  <!-- Inicio -->
+  <section class="panel" id="home" hidden>
+    <h1>Mesa</h1>
+    <p class="dim">Creá una partida y escaneá el QR con el otro celular.</p>
+    <label>Tu nombre <input id="name" maxlength="24" autocomplete="nickname"></label>
+    <button class="primary" id="btn-create">Crear partida</button>
+    <form id="join-form" class="row">
+      <input id="join-code" placeholder="Código" autocapitalize="characters" autocomplete="off" maxlength="8">
+      <button type="submit">Unirme</button>
+    </form>
+  </section>
+
+  <!-- Invitado: entró por el QR -->
+  <section class="panel" id="join" hidden>
+    <h2>Unirte a la partida</h2>
+    <div class="code" id="join-room"></div>
+    <form id="join-name-form" class="stack">
+      <label>Tu nombre <input id="join-name" maxlength="24" autocomplete="nickname" enterkeyhint="go"></label>
+      <button class="primary" type="submit">Entrar</button>
+    </form>
+  </section>
+
+  <!-- Anfitrión: QR -->
+  <section class="panel" id="lobby" hidden>
+    <h2>Escaneá para unirte</h2>
+    <div id="qr" class="qr"></div>
+    <div class="code" id="lobby-code"></div>
+    <p class="warn" id="lobby-warn" hidden></p>
+    <div class="row">
+      <button id="btn-copy">Copiar link</button>
+      <button id="btn-share" hidden>Compartir</button>
+    </div>
+    <ul id="lobby-players"></ul>
+    <p class="dim small" id="lobby-transport"></p>
+    <button class="primary" id="btn-close-lobby" hidden>Volver al tablero</button>
+  </section>
+
+  <!-- Selector de juego -->
+  <section class="panel" id="picker" hidden>
+    <h2>Elegí el juego</h2>
+    <div id="picker-list" class="stack"></div>
+    <button id="btn-close-picker" hidden>Cancelar</button>
+  </section>
+
+  <!-- Reglas del juego -->
+  <section class="panel" id="help" hidden>
+    <div class="rules">
+      <h2 id="help-title"></h2>
+      <div id="help-body"></div>
+    </div>
+    <button class="primary" id="btn-close-help">Entendido</button>
+  </section>
+
+  <!-- Conectando / errores -->
+  <section class="panel" id="status-panel" hidden>
+    <div class="spinner" id="status-spinner"></div>
+    <p id="status-text"></p>
+    <div class="row">
+      <button class="primary" id="btn-retry" hidden>Reintentar</button>
+      <button id="btn-home" hidden>Inicio</button>
+    </div>
+  </section>
+
+  <div id="toast" role="status"></div>
+  <pre id="fatal" hidden title="Tocá para cerrar" onclick="this.hidden = true; this.textContent = ''"></pre>
+</body>
+</html>

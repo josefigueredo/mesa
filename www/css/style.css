@@ -1,0 +1,111 @@
+:root {
+  --bg: #0f141d;
+  --panel: #18202d;
+  --line: #2a3446;
+  --text: #e8ecf3;
+  --dim: #8a96ab;
+  --accent: #ff6b4a;
+  --warn: #f5c542;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-tap-highlight-color: transparent;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { display: flex; flex-direction: column; }
+
+#hud {
+  display: flex; align-items: center; gap: 8px;
+  padding: calc(env(safe-area-inset-top) + 8px) 12px 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+#hud-status { font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { white-space: nowrap; padding: 3px 8px; border-radius: 99px; background: var(--panel); font-size: 13px; font-variant-numeric: tabular-nums; }
+.dim { color: var(--dim); }
+.small { font-size: 12px; }
+#hud-players { display: flex; gap: 4px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.dot.off { opacity: .25; }
+
+/* El canvas va en posición absoluta: así su tamaño interno (píxeles × densidad) no
+   puede agrandar el contenedor. Si estuviera en el flujo, cada ajuste lo haría crecer. */
+#stage { flex: 1; position: relative; min-height: 0; overflow: hidden; }
+#board {
+  position: absolute; left: 12px; top: 12px; display: block; touch-action: none;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px - env(safe-area-inset-bottom));
+}
+
+.panel {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  padding: 24px; text-align: center;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+  backdrop-filter: blur(6px);
+}
+.panel h1 { font-size: 44px; margin: 0; letter-spacing: -.02em; }
+.panel h2 { margin: 0; }
+.panel label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--dim); width: min(320px, 100%); text-align: left; }
+.row { display: flex; gap: 8px; width: min(320px, 100%); justify-content: center; }
+.row input { flex: 1; min-width: 0; }
+
+input, button {
+  font: inherit; color: inherit;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--panel);
+  padding: 12px 14px;
+}
+input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+button { cursor: pointer; font-weight: 600; }
+button:active { transform: scale(.97); }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; width: min(320px, 100%); }
+button.icon { padding: 6px 10px; border-radius: 10px; font-size: 14px; flex: none; }
+@media (max-width: 480px) {
+  #hud { gap: 6px; padding-left: 8px; padding-right: 8px; font-size: 14px; }
+  #hud-latency { display: none; }
+  button.icon { padding: 6px 8px; }
+}
+#join-code { text-transform: uppercase; letter-spacing: .15em; text-align: center; }
+
+.qr { width: min(72vw, 300px); aspect-ratio: 1; background: #fff; border-radius: 16px; padding: 10px; }
+.qr svg { width: 100%; height: 100%; display: block; }
+.code { font-size: 34px; font-weight: 700; letter-spacing: .25em; font-variant-numeric: tabular-nums; }
+.warn { color: var(--warn); max-width: 340px; font-size: 14px; }
+#lobby-players { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+#lobby-players li { display: flex; align-items: center; gap: 8px; }
+
+.spinner { width: 36px; height: 36px; border: 4px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.stack { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(320px, 100%); }
+
+.game-card {
+  width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  text-align: left; padding: 16px; font-weight: 400;
+}
+.game-card b { font-size: 18px; }
+.game-card.current { border-color: var(--accent); }
+.game-card .tag { color: var(--accent); }
+
+.rules { max-width: 560px; max-height: 75vh; overflow: auto; text-align: left; line-height: 1.45; font-size: 15px; }
+.rules h3 { margin: 16px 0 4px; font-size: 16px; }
+.rules ul { padding-left: 20px; margin: 4px 0; }
+.rules li { margin: 4px 0; }
+
+#fatal {
+  position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 12px); z-index: 30;
+  margin: 0; padding: 12px; border-radius: 12px; max-height: 40vh; overflow: auto;
+  background: #3a1414; border: 1px solid #a33; color: #ffd0d0; font-size: 12px; white-space: pre-wrap;
+}
+
+#toast {
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); z-index: 20;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px;
+  transition: opacity .2s, transform .2s;
+}
+#toast.show { opacity: 1; transform: translate(-50%, 0); }
