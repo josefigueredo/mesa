@@ -20,7 +20,7 @@ export const CONFIG = {
   PEER_OPTIONS: { debug: 1 },
 
   ROOM_CODE_LENGTH: 5,
-  CONNECT_TIMEOUT_MS: 12000,
+  CONNECT_TIMEOUT_MS: 20000,
 };
 
 /** URL base que va en el QR (sin query): la página actual, o la IP de LAN con el server de desarrollo. */

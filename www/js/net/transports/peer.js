@@ -3,6 +3,31 @@
 // Una vez conectados, los datos van directo entre los celulares.
 import { Emitter } from '../../emitter.js';
 
+/**
+ * Resumen de qué rutas probó WebRTC, para diagnosticar fallos (sin mostrar direcciones IP).
+ * host(mdns) = IP local oculta tras un nombre .local · host(ip) = IP local real ·
+ * srflx = IP pública vista por STUN · relay = servidor TURN.
+ */
+export async function iceSummary(pc) {
+  if (!pc) return 'todavía no hubo negociación WebRTC';
+  const loc = {}, rem = {};
+  let pairs = 0, failed = 0, ok = 0;
+  (await pc.getStats()).forEach((r) => {
+    if (r.type === 'local-candidate' || r.type === 'remote-candidate') {
+      const addr = String(r.address ?? '');
+      const kind = r.candidateType === 'host' ? (addr === '' || addr.endsWith('.local') ? 'host(mdns)' : 'host(ip)') : r.candidateType;
+      const bag = r.type === 'local-candidate' ? loc : rem;
+      bag[kind] = (bag[kind] ?? 0) + 1;
+    } else if (r.type === 'candidate-pair') {
+      pairs++;
+      if (r.state === 'failed') failed++;
+      if (r.state === 'succeeded') ok++;
+    }
+  });
+  const fmt = (b) => Object.entries(b).map(([k, v]) => `${k}×${v}`).join(', ') || 'ninguno';
+  return `ICE ${pc.iceConnectionState} · propios: ${fmt(loc)} · del otro: ${fmt(rem)} · rutas probadas: ${pairs} (${failed} fallidas, ${ok} ok)`;
+}
+
 export class PeerTransport extends Emitter {
   kind = 'peer';
   conns = new Map();
@@ -25,12 +50,16 @@ export class PeerTransport extends Emitter {
     return (this.peer = peer);
   }
 
-  /** timeoutMessage(): texto del error si se agota el tiempo (puede depender de en qué paso quedó). */
-  #withTimeout(executor, peer, timeoutMessage = () => 'Tiempo de conexión agotado') {
+  /** onTimeout(): error (o texto) si se agota el tiempo; puede depender de en qué paso quedó. */
+  #withTimeout(executor, peer, onTimeout = () => 'Tiempo de conexión agotado') {
     return new Promise((resolve, reject) => {
       let settled = false;
       const done = (fn) => (v) => { if (!settled) { settled = true; clearTimeout(t); fn(v); } };
-      const t = setTimeout(() => { done(reject)(new Error(timeoutMessage())); peer.destroy(); }, this.timeoutMs);
+      const t = setTimeout(() => {
+        const e = onTimeout();
+        done(reject)(e instanceof Error ? e : new Error(e));
+        peer.destroy();
+      }, this.timeoutMs);
       executor(done(resolve), done(reject), () => settled);
     });
   }
@@ -39,7 +68,7 @@ export class PeerTransport extends Emitter {
     const peer = this.#createPeer(this.#hostId(room));
     return this.#withTimeout((resolve, reject, settled) => {
       peer.on('open', resolve);
-      peer.on('connection', (conn) => this.#wire(conn));
+      peer.on('connection', (conn) => { this.#wire(conn); this.#watchIncoming(conn); });
       peer.on('error', (err) => {
         if (settled()) return this.emit('error', err);
         reject(err.type === 'unavailable-id' ? new Error('Ese código de sala ya está en uso') : err);
@@ -53,9 +82,10 @@ export class PeerTransport extends Emitter {
     // directa (WebRTC). El 2 es el que falla con datos móviles si no hay servidor TURN.
     let step = 'signaling';
     let iceWatch;
-    const p2pError = () => new Error(
-      'No se pudo abrir la conexión directa entre los dispositivos. Suele pasar cuando uno usa datos móviles: ' +
-      'probá con los dos en la misma Wi-Fi.');
+    let diag = '';
+    const p2pError = () => Object.assign(new Error(
+      'No se pudo abrir la conexión directa entre los dispositivos. Suele pasar con datos móviles o con routers ' +
+      'que no dejan que los dispositivos se encuentren entre sí.'), { detail: diag });
     return this.#withTimeout((resolve, reject, settled) => {
       peer.on('open', () => {
         step = 'p2p';
@@ -65,6 +95,7 @@ export class PeerTransport extends Emitter {
         // Si la negociación ICE falla, avisar enseguida en vez de esperar todo el timeout.
         iceWatch = setInterval(() => {
           if (settled()) return clearInterval(iceWatch);
+          iceSummary(conn.peerConnection).then((s) => { diag = s; }, () => {});
           if (conn.peerConnection?.iceConnectionState === 'failed') {
             clearInterval(iceWatch);
             peer.destroy();
@@ -85,8 +116,25 @@ export class PeerTransport extends Emitter {
       clearInterval(iceWatch);
       return step === 'signaling'
         ? 'No se pudo contactar al servidor de conexión (PeerJS). Revisá la conexión a internet.'
-        : p2pError().message;
+        : p2pError();
     });
+  }
+
+  /** Anfitrión: avisa cuando alguien intenta entrar y, si no llega a conectar, por qué. */
+  #watchIncoming(conn) {
+    this.emit('peer-connecting', conn.peer);
+    const started = Date.now();
+    let diag = '';
+    const watch = setInterval(() => {
+      if (conn.open) return clearInterval(watch);
+      const pc = conn.peerConnection;
+      iceSummary(pc).then((s) => { diag = s; }, () => {});
+      if (pc?.iceConnectionState === 'failed' || Date.now() - started > this.timeoutMs) {
+        clearInterval(watch);
+        this.emit('peer-failed', conn.peer, diag);
+        conn.close();
+      }
+    }, 500);
   }
 
   #wire(conn) {

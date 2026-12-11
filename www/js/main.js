@@ -25,9 +25,11 @@ function show(panelId) {
   for (const id of ['boot', 'home', 'join', 'lobby', 'status-panel', 'help', 'picker']) $(id).hidden = id !== panelId;
 }
 
-function showStatus(text, { error = false, retry = null } = {}) {
+function showStatus(text, { error = false, retry = null, detail = '' } = {}) {
   show('status-panel');
   $('status-text').textContent = text;
+  $('status-detail').textContent = detail ? `Diagnóstico: ${detail}` : '';
+  $('status-detail').hidden = !detail;
   $('status-spinner').hidden = error;
   $('btn-retry').hidden = !retry;
   $('btn-retry').onclick = retry;
@@ -158,7 +160,7 @@ async function joinGame(code, name) {
   } catch (err) {
     console.error(err);
     s?.close();
-    showStatus(`No se pudo conectar: ${err.message}`, { error: true, retry: () => joinGame(code, name) });
+    showStatus(`No se pudo conectar: ${err.message}`, { error: true, retry: () => joinGame(code, name), detail: err.detail });
   }
 }
 
@@ -174,6 +176,16 @@ function startTable() {
 
   session.on('sync', onRoomChange);
   session.on('notice', (text) => toast(text));
+  if (session.isHost) {
+    session.transport.on('peer-connecting', () => toast('Alguien se está conectando…'));
+    session.transport.on('peer-failed', (_id, detail) => {
+      toast('Un invitado no pudo conectarse');
+      $('lobby-warn').hidden = false;
+      $('lobby-warn').textContent = 'Un invitado intentó entrar pero no se pudo abrir la conexión directa entre los dispositivos.';
+      $('lobby-diag').hidden = !detail;
+      $('lobby-diag').textContent = detail ? `Diagnóstico: ${detail}` : '';
+    });
+  }
   session.on('reject', (reason) => toast(reason));
   session.on('player-join', (p) => p.clientId !== clientId && toast(`${p.name} se unió`));
   session.on('player-leave', (p) => toast(`${p.name} se desconectó`));
