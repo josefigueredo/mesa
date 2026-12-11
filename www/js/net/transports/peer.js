@@ -33,18 +33,21 @@ export class PeerTransport extends Emitter {
   conns = new Map();
   peer = null;
 
-  constructor({ appId, peerOptions = {}, timeoutMs = 12000 }) {
+  constructor({ appId, peerOptions = {}, timeoutMs = 12000, getIceServers = null }) {
     super();
     this.appId = appId;
     this.peerOptions = peerOptions;
+    this.getIceServers = getIceServers;
     this.timeoutMs = timeoutMs;
   }
 
   #hostId(room) { return `${this.appId}-${room}`; }
 
-  #createPeer(id) {
+  async #createPeer(id) {
     if (!window.Peer) throw new Error('PeerJS no cargó (vendor/peerjs.min.js)');
-    const peer = id ? new window.Peer(id, this.peerOptions) : new window.Peer(this.peerOptions);
+    const opts = { ...this.peerOptions };
+    if (this.getIceServers) opts.config = { ...opts.config, iceServers: await this.getIceServers() };
+    const peer = id ? new window.Peer(id, opts) : new window.Peer(opts);
     // Si se cae la señalización, las conexiones ya abiertas siguen vivas; reconectamos igual.
     peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
     return (this.peer = peer);
@@ -64,8 +67,8 @@ export class PeerTransport extends Emitter {
     });
   }
 
-  host(room) {
-    const peer = this.#createPeer(this.#hostId(room));
+  async host(room) {
+    const peer = await this.#createPeer(this.#hostId(room));
     return this.#withTimeout((resolve, reject, settled) => {
       peer.on('open', resolve);
       peer.on('connection', (conn) => { this.#wire(conn); this.#watchIncoming(conn); });
@@ -76,8 +79,8 @@ export class PeerTransport extends Emitter {
     }, peer);
   }
 
-  join(room) {
-    const peer = this.#createPeer();
+  async join(room) {
+    const peer = await this.#createPeer();
     // Dos pasos: 1) contactar al servidor de señalización de PeerJS, 2) abrir la conexión
     // directa (WebRTC). El 2 es el que falla con datos móviles si no hay servidor TURN.
     let step = 'signaling';
@@ -85,7 +88,7 @@ export class PeerTransport extends Emitter {
     let diag = '';
     const p2pError = () => Object.assign(new Error(
       'No se pudo abrir la conexión directa entre los dispositivos. Suele pasar con datos móviles o con routers ' +
-      'que no dejan que los dispositivos se encuentren entre sí.'), { detail: diag });
+      'que no dejan que los dispositivos se encuentren entre sí.'), { code: 'p2p', detail: diag });
     return this.#withTimeout((resolve, reject, settled) => {
       peer.on('open', () => {
         step = 'p2p';

@@ -7,10 +7,27 @@ import { PeerTransport } from './peer.js';
 import { WsTransport } from './ws.js';
 import { LocalTransport } from './local.js';
 
+let iceServers;
+/** Servidores ICE: los fijos más los que devuelva ICE_SERVERS_URL (una sola vez por carga). */
+export function loadIceServers() {
+  return (iceServers ??= (async () => {
+    const list = [...CONFIG.ICE_SERVERS];
+    if (CONFIG.ICE_SERVERS_URL) {
+      try {
+        const r = await fetch(CONFIG.ICE_SERVERS_URL, { signal: AbortSignal.timeout(5000) });
+        if (r.ok) list.push(...(await r.json()));
+      } catch (err) {
+        console.warn('No se pudieron obtener servidores TURN', err);
+      }
+    }
+    return list;
+  })());
+}
+
 export function createTransport(kind, { relayUrl } = {}) {
   const common = { appId: CONFIG.APP_ID, timeoutMs: CONFIG.CONNECT_TIMEOUT_MS };
   switch (kind) {
-    case 'peer': return new PeerTransport({ ...common, peerOptions: CONFIG.PEER_OPTIONS });
+    case 'peer': return new PeerTransport({ ...common, peerOptions: CONFIG.PEER_OPTIONS, getIceServers: loadIceServers });
     case 'ws': return new WsTransport({ ...common, url: relayUrl || defaultRelayUrl() });
     case 'local': return new LocalTransport(common);
     default: throw new Error(`Transporte desconocido: ${kind}`);

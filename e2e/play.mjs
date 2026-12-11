@@ -11,12 +11,14 @@
 import { chromium, devices } from 'playwright';
 import { spawn } from 'node:child_process';
 import { mkdir } from 'node:fs/promises';
+import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { GAMES } from '../www/js/game/index.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const OUT = fileURLToPath(new URL('./output/', import.meta.url));
-const PORT = 8097;
+// Puerto libre cualquiera, para no chocar con otros servicios.
+const PORT = await new Promise((res) => { const s = createServer().listen(0, () => { const { port } = s.address(); s.close(() => res(port)); }); });
 const BASE = `http://localhost:${PORT}`;
 const TRANSPORT = process.argv.includes('--peer') ? 'peer' : 'ws';
 const MOVES = { coralia: 10, dots: 14, default: 8 };
@@ -34,11 +36,14 @@ await new Promise((res, rej) => {
 });
 await mkdir(OUT, { recursive: true });
 
-const browser = await chromium.launch({ headless: !process.argv.includes('--headed') });
+const browser = await chromium.launch({
+  headless: !process.argv.includes('--headed'),
+  args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'], // permiso de micrófono sin audio real
+});
 try {
   const phone = devices['Pixel 7'];
   const [host, guest] = await Promise.all([0, 1].map(async (n) => {
-    const page = await (await browser.newContext({ ...phone })).newPage();
+    const page = await (await browser.newContext({ ...phone, permissions: ['microphone'] })).newPage();
     page.label = n === 0 ? 'anfitrión' : 'invitado';
     page.errors = [];
     page.on('pageerror', (e) => page.errors.push(e.message));

@@ -83,8 +83,15 @@ e2e/play.mjs                 ← prueba en navegador con Playwright (npm run e2e
 server/server.js             ← estáticos + /lan.json + relay WebSocket
 ```
 
+## Conexión entre dispositivos
+
+WebRTC conecta los dos dispositivos directo. Hay tres casos que conviene conocer:
+
+- **Misma Wi-Fi:** por privacidad, Chrome oculta la IP local detrás de un nombre `.local`, y muchos routers no dejan resolverlo. Por eso, al unirse, la página pide permiso de micrófono: con ese permiso Chrome usa la IP local real. No se graba ni se envía audio; se puede entrar sin darlo (`www/js/net/localnet.js`).
+- **Datos móviles o redes distintas:** muchas veces la conexión directa no se puede y hace falta un servidor TURN que retransmita. Los TURN que trae PeerJS ya no existen, así que hay que configurar uno propio en `www/js/config.js`: `ICE_SERVERS` (fijos) o `ICE_SERVERS_URL` (una URL que devuelve credenciales, como la de Metered).
+- **Si falla:** la pantalla muestra un «Diagnóstico» con las rutas que probó WebRTC (`host(mdns)` IP local oculta, `host(ip)` IP local real, `srflx` IP pública, `relay` TURN), sin mostrar direcciones.
+
 ## Tené en cuenta
 
-- **Datos móviles:** WebRTC a veces no atraviesa el NAT de las operadoras. Si la conexión P2P no prende, agregá un servidor TURN en `CONFIG.PEER_OPTIONS.config.iceServers` o usá el relay `ws` desplegado en algún lado (`RELAY_URL`).
-- **El servidor público de PeerJS** sirve para prototipar. Para producción levantá tu propio `peerjs-server` y apuntá `PEER_OPTIONS` a él.
+- **El servidor público de PeerJS** (señalización) sirve para prototipar. Para producción levantá tu propio `peerjs-server` y apuntá `PEER_OPTIONS` a él.
 - El `clientId` no es un secreto: alcanza para recuperar el asiento, pero no sirve como autenticación.

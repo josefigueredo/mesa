@@ -15,9 +15,18 @@ export const CONFIG = {
   // URL del relay WebSocket. Vacía = mismo origen que la página (/relay).
   RELAY_URL: '',
 
-  // Opciones para new Peer(): servidor PeerJS propio y/o servidores TURN.
-  // Ej: { host: 'mi-peer.example.com', secure: true, config: { iceServers: [...] } }
+  // Opciones para new Peer(): por ejemplo un servidor PeerJS propio
+  // ({ host: 'mi-peer.example.com', secure: true }). Los servidores ICE van abajo.
   PEER_OPTIONS: { debug: 1 },
+
+  // Servidores ICE fijos (STUN/TURN). Reemplazan a los que trae PeerJS, cuyos TURN ya no existen.
+  ICE_SERVERS: [{ urls: 'stun:stun.l.google.com:19302' }],
+
+  // URL que devuelve servidores ICE en JSON y se suma a ICE_SERVERS. Sirve para TURN con
+  // credenciales, por ejemplo Metered:
+  //   https://TU-APP.metered.live/api/v1/turn/credentials?apiKey=TU_CLAVE
+  // Vacía = sin TURN: si la conexión directa no se puede, no hay respaldo.
+  ICE_SERVERS_URL: '',
 
   ROOM_CODE_LENGTH: 5,
   CONNECT_TIMEOUT_MS: 20000,

@@ -2,6 +2,7 @@ import { CONFIG, resolvePublicBase } from './config.js';
 import { createTransport, pickHostTransportKind } from './net/transports/index.js';
 import { Session } from './net/session.js';
 import { Board, seatColor } from './board.js';
+import { localNetState, requestLocalNet } from './net/localnet.js';
 import { GAMES, DEFAULT_GAME } from './game/index.js';
 import qrcode from '../vendor/qrcode.mjs';
 
@@ -25,7 +26,7 @@ function show(panelId) {
   for (const id of ['boot', 'home', 'join', 'lobby', 'status-panel', 'help', 'picker']) $(id).hidden = id !== panelId;
 }
 
-function showStatus(text, { error = false, retry = null, detail = '' } = {}) {
+function showStatus(text, { error = false, retry = null, retryLabel = 'Reintentar', detail = '' } = {}) {
   show('status-panel');
   $('status-text').textContent = text;
   $('status-detail').textContent = detail ? `Diagnóstico: ${detail}` : '';
@@ -33,6 +34,7 @@ function showStatus(text, { error = false, retry = null, detail = '' } = {}) {
   $('status-spinner').hidden = error;
   $('btn-retry').hidden = !retry;
   $('btn-retry').onclick = retry;
+  $('btn-retry').textContent = retryLabel;
   $('btn-home').hidden = !error;
 }
 
@@ -135,14 +137,21 @@ function renderLobbyPlayers() {
 // ───────────── Invitado ─────────────
 
 /** Pantalla del invitado al abrir el link del QR: pide el nombre antes de conectar. */
-function showJoinPrompt(code) {
+async function showJoinPrompt(code) {
   show('join');
   $('join-room').textContent = code;
   $('join-name').value = savedName;
-  $('join-name-form').onsubmit = (e) => {
+  // Permiso de micrófono para que Chrome use la IP local real (ver net/localnet.js).
+  const askMic = (await localNetState()) === 'prompt';
+  $('join-mic-note').hidden = !askMic;
+  $('btn-join-nomic').hidden = !askMic;
+  $('join-name-form').onsubmit = async (e) => {
     e.preventDefault();
-    joinGame(code, saveName($('join-name')));
+    const name = saveName($('join-name'));
+    if (askMic) await requestLocalNet();
+    joinGame(code, name);
   };
+  $('btn-join-nomic').onclick = () => joinGame(code, saveName($('join-name')));
 }
 
 async function joinGame(code, name) {
@@ -160,7 +169,14 @@ async function joinGame(code, name) {
   } catch (err) {
     console.error(err);
     s?.close();
-    showStatus(`No se pudo conectar: ${err.message}`, { error: true, retry: () => joinGame(code, name), detail: err.detail });
+    // Si falló la conexión directa y todavía no hay permiso de micrófono, ofrecer reintentar con él.
+    const offerMic = err.code === 'p2p' && (await localNetState()) === 'prompt';
+    showStatus(`No se pudo conectar: ${err.message}`, {
+      error: true,
+      detail: err.detail,
+      retryLabel: offerMic ? 'Reintentar con micrófono' : 'Reintentar',
+      retry: async () => { if (offerMic) await requestLocalNet(); joinGame(code, name); },
+    });
   }
 }
 
