@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0f141d">
   <title>Mesa</title>
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/style.css">
   <script>
     // Cualquier error no capturado se muestra en pantalla: en el celular no hay consola.
@@ -43,6 +44,12 @@
   <main id="stage">
     <canvas id="board"></canvas>
   </main>
+
+  <!-- Visible desde el primer instante, hasta que arranca el JavaScript -->
+  <section class="panel" id="boot">
+    <div class="spinner"></div>
+    <p class="dim">Cargando…</p>
+  </section>
 
   <!-- Inicio -->
   <section class="panel" id="home" hidden>

@@ -25,11 +25,12 @@ export class PeerTransport extends Emitter {
     return (this.peer = peer);
   }
 
-  #withTimeout(executor, peer) {
+  /** timeoutMessage(): texto del error si se agota el tiempo (puede depender de en qué paso quedó). */
+  #withTimeout(executor, peer, timeoutMessage = () => 'Tiempo de conexión agotado') {
     return new Promise((resolve, reject) => {
       let settled = false;
       const done = (fn) => (v) => { if (!settled) { settled = true; clearTimeout(t); fn(v); } };
-      const t = setTimeout(() => { done(reject)(new Error('Tiempo de conexión agotado')); peer.destroy(); }, this.timeoutMs);
+      const t = setTimeout(() => { done(reject)(new Error(timeoutMessage())); peer.destroy(); }, this.timeoutMs);
       executor(done(resolve), done(reject), () => settled);
     });
   }
@@ -48,17 +49,44 @@ export class PeerTransport extends Emitter {
 
   join(room) {
     const peer = this.#createPeer();
+    // Dos pasos: 1) contactar al servidor de señalización de PeerJS, 2) abrir la conexión
+    // directa (WebRTC). El 2 es el que falla con datos móviles si no hay servidor TURN.
+    let step = 'signaling';
+    let iceWatch;
+    const p2pError = () => new Error(
+      'No se pudo abrir la conexión directa entre los dispositivos. Suele pasar cuando uno usa datos móviles: ' +
+      'probá con los dos en la misma Wi-Fi.');
     return this.#withTimeout((resolve, reject, settled) => {
       peer.on('open', () => {
+        step = 'p2p';
         const conn = peer.connect(this.#hostId(room), { reliable: true, serialization: 'json' });
         this.#wire(conn);
-        conn.on('open', () => resolve(peer.id));
+        conn.on('open', () => { clearInterval(iceWatch); resolve(peer.id); });
+        // Si la negociación ICE falla, avisar enseguida en vez de esperar todo el timeout.
+        iceWatch = setInterval(() => {
+          if (settled()) return clearInterval(iceWatch);
+          if (conn.peerConnection?.iceConnectionState === 'failed') {
+            clearInterval(iceWatch);
+            peer.destroy();
+            reject(p2pError());
+          }
+        }, 300);
       });
       peer.on('error', (err) => {
         if (settled()) return this.emit('error', err);
-        reject(err.type === 'peer-unavailable' ? new Error('No existe la sala (¿el anfitrión cerró la página?)') : err);
+        clearInterval(iceWatch);
+        if (err.type === 'peer-unavailable') return reject(new Error('No existe la sala (¿el anfitrión cerró la página?)'));
+        if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
+          return reject(new Error('No se pudo contactar al servidor de conexión (PeerJS). Revisá la conexión a internet.'));
+        }
+        reject(err);
       });
-    }, peer);
+    }, peer, () => {
+      clearInterval(iceWatch);
+      return step === 'signaling'
+        ? 'No se pudo contactar al servidor de conexión (PeerJS). Revisá la conexión a internet.'
+        : p2pError().message;
+    });
   }
 
   #wire(conn) {

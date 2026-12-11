@@ -22,7 +22,7 @@ let board = null;
 // ───────────── Pantallas ─────────────
 
 function show(panelId) {
-  for (const id of ['home', 'join', 'lobby', 'status-panel', 'help', 'picker']) $(id).hidden = id !== panelId;
+  for (const id of ['boot', 'home', 'join', 'lobby', 'status-panel', 'help', 'picker']) $(id).hidden = id !== panelId;
 }
 
 function showStatus(text, { error = false, retry = null } = {}) {
@@ -193,7 +193,7 @@ function onRoomChange(room) {
     lobbyAutoClosed = true;
     show(null);
   }
-  const panelOpen = ['lobby', 'help', 'picker', 'status-panel'].some((id) => !$(id).hidden);
+  const panelOpen = ['lobby', 'help', 'picker', 'status-panel', 'boot'].some((id) => !$(id).hidden);
   if (room.phase === 'picking' && session.seat != null && !panelOpen) openPicker(false);
   // Si el otro eligió mientras yo tenía el selector abierto por la fase de elección, lo cierro.
   if (room.phase === 'playing' && !$('picker').hidden && !pickerManual) show(null);
