@@ -6,7 +6,7 @@
   "description": "Juegos de mesa entre dos celulares conectados por QR",
   "scripts": {
     "start": "node server/server.js",
-    "test": "node --test tests/",
+    "test": "node --test \"tests/*.test.mjs\"",
     "e2e": "node e2e/play.mjs"
   },
   "dependencies": {
